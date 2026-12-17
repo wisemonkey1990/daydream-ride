@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>白日梦骑行 · Daydream Ride</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b1220; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; color: #fff; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #speed { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(255,255,255,.55) 100%); mix-blend-mode: screen; }
+  #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: rgba(255,60,60,.45); }
+  #hud { position: fixed; inset: 0; pointer-events: none; display: none; text-shadow: 0 2px 8px rgba(0,0,0,.45); }
+  #hud .tl { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); }
+  #hud .tr { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); text-align: right; }
+  #hud .big { font-size: 30px; font-weight: 800; letter-spacing: 1px; }
+  #hud .small { font-size: 13px; opacity: .85; }
+  #hearts { font-size: 26px; margin-top: 2px; letter-spacing: 3px; }
+  #boostWrap { position: absolute; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); width: min(300px, 60vw); transform: translateX(-50%); opacity: 0; transition: opacity .3s; }
+  #boostWrap .lbl { text-align: center; font-size: 13px; margin-bottom: 4px; }
+  #boostBar, #chaseBar { height: 8px; border-radius: 5px; background: rgba(255,255,255,.25); overflow: hidden; }
+  #boostBar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg,#4cc9ff,#b8f2ff); }
+  #chase { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); width: min(300px, 50vw); text-align: center; opacity: 0; transition: opacity .3s; }
+  #chase .lbl { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  #chaseBar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#ffb347,#ff6b6b); }
+  #toast { position: absolute; left: 0; right: 0; top: 30%; text-align: center; opacity: 0; transition: opacity .8s; }
+  #toast .t { font-size: clamp(28px, 6vw, 56px); font-weight: 800; letter-spacing: 4px; }
+  #toast .s { font-size: clamp(14px, 2.4vw, 20px); margin-top: 6px; opacity: .9; }
+  #toast.show { opacity: 1; transition: opacity .25s; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: radial-gradient(ellipse at center, rgba(10,20,50,.15), rgba(10,20,50,.6)); }
+  .screen.hidden { display: none; }
+  h1 { font-size: clamp(36px, 8vw, 78px); font-weight: 900; letter-spacing: 6px; text-shadow: 0 4px 24px rgba(0,0,0,.4); }
+  h2 { font-size: clamp(28px, 6vw, 54px); font-weight: 800; letter-spacing: 3px; text-shadow: 0 4px 24px rgba(0,0,0,.4); }
+  .sub { margin-top: 8px; font-size: clamp(14px, 2.6vw, 20px); opacity: .92; }
+  .help { margin-top: 22px; font-size: 14px; line-height: 1.9; opacity: .9; background: rgba(0,0,0,.25); padding: 12px 20px; border-radius: 14px; }
+  button { pointer-events: auto; cursor: pointer; margin-top: 26px; padding: 14px 44px; font-size: 20px; font-weight: 800; color: #fff; border: 0; border-radius: 40px; background: linear-gradient(135deg, #ff9a5c, #ff5d73); box-shadow: 0 8px 26px rgba(255,93,115,.45); }
+  button:active { transform: scale(.97); }
+  #mute { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); margin: 0; padding: 8px 12px; font-size: 18px; border-radius: 22px; background: rgba(0,0,0,.35); box-shadow: none; z-index: 5; }
+  .stats { margin-top: 16px; font-size: 18px; line-height: 1.9; }
+  .best { color: #ffd45a; font-weight: 700; }
+  #gear { position: fixed; right: calc(max(14px, env(safe-area-inset-right)) + 62px); bottom: max(14px, env(safe-area-inset-bottom)); margin: 0; padding: 8px 12px; font-size: 18px; border-radius: 22px; background: rgba(0,0,0,.35); box-shadow: none; z-index: 5; }
+  button.ghost { background: rgba(255,255,255,.16); box-shadow: none; font-size: 16px; padding: 10px 28px; margin-top: 12px; }
+  #settings { z-index: 20; background: rgba(8,14,34,.72); backdrop-filter: blur(6px); }
+  .panel { width: min(440px, 92vw); max-height: 88vh; overflow-y: auto; text-align: left; background: rgba(20,28,58,.88); border: 1px solid rgba(255,255,255,.14); border-radius: 22px; padding: 22px 24px 20px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .panel h3 { font-size: 22px; letter-spacing: 3px; text-align: center; margin-bottom: 14px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 15px; }
+  .row:last-of-type { border-bottom: 0; }
+  .row label { flex: 0 0 auto; }
+  .row input[type=range] { flex: 1; max-width: 200px; accent-color: #ff9a5c; }
+  .row .val { width: 38px; text-align: right; opacity: .8; font-variant-numeric: tabular-nums; }
+  .seg { display: flex; background: rgba(255,255,255,.1); border-radius: 20px; padding: 3px; }
+  .seg button { margin: 0; padding: 6px 16px; font-size: 14px; background: transparent; box-shadow: none; border-radius: 16px; font-weight: 600; opacity: .75; }
+  .seg button.on { background: linear-gradient(135deg,#ff9a5c,#ff5d73); opacity: 1; }
+  .sw { position: relative; width: 48px; height: 28px; flex: 0 0 auto; }
+  .sw input { opacity: 0; width: 100%; height: 100%; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+  .sw i { position: absolute; inset: 0; border-radius: 14px; background: rgba(255,255,255,.22); transition: .2s; }
+  .sw i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: .2s; }
+  .sw input:checked + i { background: linear-gradient(135deg,#ff9a5c,#ff5d73); }
+  .sw input:checked + i::after { left: 23px; }
+  .btns { display: flex; justify-content: center; gap: 12px; margin-top: 8px; }
+  .btns button { margin-top: 8px; }
+  #camBtn { position: fixed; right: calc(max(14px, env(safe-area-inset-right)) + 124px); bottom: max(14px, env(safe-area-inset-bottom)); margin: 0; padding: 8px 12px; font-size: 18px; border-radius: 22px; background: rgba(0,0,0,.35); box-shadow: none; z-index: 5; }
+  #camBtn.on { background: linear-gradient(135deg,#ff9a5c,#ff5d73); }
+  #touchctl { position: fixed; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom)); display: none; justify-content: space-between; padding: 0 22px; pointer-events: none; z-index: 4; }
+  #touchctl button { margin: 0; width: 66px; height: 66px; padding: 0; font-size: 26px; border-radius: 50%; background: rgba(0,0,0,.35); box-shadow: none; }
+  #menu, #over { pointer-events: none; }
+  #menu { justify-content: space-between; padding: 6vh 20px calc(84px + env(safe-area-inset-bottom)); }
+  #menu .help { font-size: 12.5px; line-height: 1.7; padding: 8px 14px; margin-top: 0; }
+  #menu button { margin-top: 10px; }
+  #over { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .panel::-webkit-scrollbar { width: 6px; } .panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 3px; }
+  .panel { padding: 18px 22px 16px; scrollbar-width: thin; }
+  .row { padding: 9px 0; }
+  #fps { position: fixed; left: 8px; bottom: 8px; font: 12px monospace; opacity: .7; display: none; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="speed"></div>
+<div id="flash"></div>
+
+<div id="hud">
+  <div class="tl"><div class="big" id="dist">0 m</div><div class="small" id="score">得分 0</div></div>
+  <div class="tr"><div id="hearts"></div><div class="small" id="biome"></div></div>
+  <div id="chase"><div class="lbl" id="chaseLbl"></div><div id="chaseBar"><i></i></div></div>
+  <div id="toast"><div class="t"></div><div class="s"></div></div>
+  <div id="boostWrap"><div class="lbl">蝴蝶加速中</div><div id="boostBar"><i></i></div></div>
+</div>
+
+<div id="menu" class="screen">
+  <div><h1>白日梦骑行</h1>
+  <div class="sub">Daydream Ride · 一路向前，穿过五个梦境</div></div>
+  <div style="display:flex;flex-direction:column;align-items:center"><div class="help">← → / A D 换道　　空格 / ↑ 跳跃<br />手机 / 鼠标：点击屏幕左侧向左、右侧向右、中间跳跃（上滑也可以）<br />追逐蓝色蝴蝶获得加速，躲开障碍，超过巨型生物<br />开启 🎥 自由视角后，拖动即可 360° 旋转（C 键切换）</div>
+  <div class="sub best" id="bestMenu"></div>
+  <button id="start">开始骑行</button>
+  <button class="ghost" id="menuSettings">⚙️ 设置</button></div>
+</div>
+
+<div id="over" class="screen hidden">
+  <h2>骑行结束</h2>
+  <div class="stats" id="stats"></div>
+  <button id="again">再骑一次</button>
+</div>
+
+<div id="settings" class="screen hidden">
+  <div class="panel">
+    <h3>设置</h3>
+    <div class="row"><label>音乐</label><input type="range" id="sMusic" min="0" max="100" /><span class="val" id="vMusic"></span></div>
+    <div class="row"><label>音效</label><input type="range" id="sSfx" min="0" max="100" /><span class="val" id="vSfx"></span></div>
+    <div class="row"><label>画质</label><div class="seg" id="sQuality"><button data-v="low">低</button><button data-v="medium">中</button><button data-v="high">高</button></div></div>
+    <div class="row"><label>绘画滤镜（水彩笔触）</label><span class="sw"><input type="checkbox" id="sPaint" /><i></i></span></div>
+    <div class="row"><label>环境遮蔽（高画质）</label><span class="sw"><input type="checkbox" id="sAo" /><i></i></span></div>
+    <div class="row"><label>泛光特效</label><span class="sw"><input type="checkbox" id="sBloom" /><i></i></span></div>
+    <div class="row"><label>实时阴影</label><span class="sw"><input type="checkbox" id="sShadows" /><i></i></span></div>
+    <div class="row"><label>屏幕震动</label><span class="sw"><input type="checkbox" id="sShake" /><i></i></span></div>
+    <div class="row"><label>加速速度线</label><span class="sw"><input type="checkbox" id="sSpeed" /><i></i></span></div>
+    <div class="row"><label>自由视角 360°（拖动旋转）</label><span class="sw"><input type="checkbox" id="sOrbit" /><i></i></span></div>
+    <div class="row"><label>松手后视角自动回正</label><span class="sw"><input type="checkbox" id="sCenter" /><i></i></span></div>
+    <div class="row"><label>显示帧率</label><span class="sw"><input type="checkbox" id="sFps" /><i></i></span></div>
+    <div class="btns"><button class="ghost" id="sReset">恢复默认</button><button id="sClose">完成</button></div>
+  </div>
+</div>
+<div id="fps"></div>
+<button id="camBtn" title="360° 视角 (C)">🎥</button>
+<button id="gear" title="设置 (Esc)">⚙️</button>
+<button id="mute">🔊</button>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
